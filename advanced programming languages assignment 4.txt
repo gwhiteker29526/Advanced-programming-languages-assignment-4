@@ -1,0 +1,180 @@
+#include <iostream>
+#include <iomanip>
+#include <memory>
+#include <string>
+#include <vector>
+
+using std::cout;
+using std::endl;
+using std::string;
+
+// -------------------------------
+// Base Class: Ride (Encapsulation + Inheritance base)
+// -------------------------------
+class Ride {
+protected:
+    int rideID;
+    string pickupLocation;
+    string dropoffLocation;
+    double distanceMiles;
+
+public:
+    Ride(int id, string pickup, string dropoff, double distance)
+        : rideID(id),
+          pickupLocation(std::move(pickup)),
+          dropoffLocation(std::move(dropoff)),
+          distanceMiles(distance) {}
+
+    virtual ~Ride() = default;
+
+    // Polymorphic fare: overridden in derived classes
+    virtual double fare() const = 0;
+
+    virtual string rideType() const = 0;
+
+    // Polymorphic details
+    virtual void rideDetails() const {
+        cout << rideType() << " | RideID: " << rideID
+             << " | Pickup: " << pickupLocation
+             << " | Dropoff: " << dropoffLocation
+             << " | Distance: " << std::fixed << std::setprecision(2) << distanceMiles
+             << " mi"
+             << " | Fare: $" << std::fixed << std::setprecision(2) << fare()
+             << endl;
+    }
+
+    // Simple accessors (encapsulation: controlled access)
+    int getRideID() const { return rideID; }
+    double getDistanceMiles() const { return distanceMiles; }
+};
+
+// -------------------------------
+// Derived Class: StandardRide
+// -------------------------------
+class StandardRide : public Ride {
+public:
+    StandardRide(int id, string pickup, string dropoff, double distance)
+        : Ride(id, std::move(pickup), std::move(dropoff), distance) {}
+
+    double fare() const override {
+        // Example pricing model
+        constexpr double baseFee = 2.50;
+        constexpr double perMile = 1.75;
+        return baseFee + perMile * distanceMiles;
+    }
+
+    string rideType() const override { return "StandardRide"; }
+};
+
+// -------------------------------
+// Derived Class: PremiumRide
+// -------------------------------
+class PremiumRide : public Ride {
+public:
+    PremiumRide(int id, string pickup, string dropoff, double distance)
+        : Ride(id, std::move(pickup), std::move(dropoff), distance) {}
+
+    double fare() const override {
+        // Premium costs more per mile + higher base fee
+        constexpr double baseFee = 5.00;
+        constexpr double perMile = 2.75;
+        return baseFee + perMile * distanceMiles;
+    }
+
+    string rideType() const override { return "PremiumRide"; }
+};
+
+// -------------------------------
+// Driver Class (Encapsulation: assignedRides private)
+// -------------------------------
+class Driver {
+private:
+    int driverID;
+    string name;
+    double rating;
+    std::vector<std::shared_ptr<Ride>> assignedRides; // private list
+
+public:
+    Driver(int id, string n, double r)
+        : driverID(id), name(std::move(n)), rating(r) {}
+
+    void addRide(const std::shared_ptr<Ride>& ride) {
+        assignedRides.push_back(ride);
+    }
+
+    void getDriverInfo() const {
+        cout << "\nDriver Info\n"
+             << "DriverID: " << driverID
+             << " | Name: " << name
+             << " | Rating: " << std::fixed << std::setprecision(1) << rating
+             << " | Completed Rides: " << assignedRides.size()
+             << endl;
+
+        double total = 0.0;
+        for (const auto& r : assignedRides) total += r->fare();
+        cout << "Total Earnings (sum of fares): $"
+             << std::fixed << std::setprecision(2) << total << endl;
+    }
+};
+
+// -------------------------------
+// Rider Class
+// -------------------------------
+class Rider {
+private:
+    int riderID;
+    string name;
+    std::vector<std::shared_ptr<Ride>> requestedRides;
+
+public:
+    Rider(int id, string n) : riderID(id), name(std::move(n)) {}
+
+    void requestRide(const std::shared_ptr<Ride>& ride) {
+        requestedRides.push_back(ride);
+    }
+
+    void viewRides() const {
+        cout << "\nRider Ride History\n"
+             << "RiderID: " << riderID << " | Name: " << name
+             << " | Requested Rides: " << requestedRides.size() << endl;
+
+        for (const auto& r : requestedRides) {
+            r->rideDetails(); // polymorphic call
+        }
+    }
+};
+
+// -------------------------------
+// Demo (Polymorphism: list of mixed Ride types)
+// -------------------------------
+int main() {
+    // Create rides (base pointer list holding different derived types)
+    std::vector<std::shared_ptr<Ride>> rides;
+    rides.push_back(std::make_shared<StandardRide>(101, "Airport", "Downtown", 12.4));
+    rides.push_back(std::make_shared<PremiumRide>(102, "Mall", "University", 7.8));
+    rides.push_back(std::make_shared<StandardRide>(103, "Stadium", "Hotel", 3.2));
+    rides.push_back(std::make_shared<PremiumRide>(104, "Office", "Home", 15.0));
+
+    cout << "=== Ride List (Polymorphic fare() + rideDetails()) ===\n";
+    for (const auto& r : rides) {
+        r->rideDetails(); // polymorphism
+    }
+
+    // Create driver + rider
+    Driver driver(501, "Jordan Lee", 4.9);
+    Rider rider(901, "Avery Chen");
+
+    // Assign rides
+    // Rider requests rides; Driver completes same rides (demo)
+    for (const auto& r : rides) {
+        rider.requestRide(r);
+        driver.addRide(r);
+    }
+
+    // Show histories
+    rider.viewRides();
+    driver.getDriverInfo();
+
+    cout << "\n=== End of Demo ===\n";
+    return 0;
+}
